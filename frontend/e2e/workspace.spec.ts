@@ -102,3 +102,22 @@ test.describe("ajustes", () => {
     await expect(dialog).toBeVisible();
   });
 });
+
+test.describe("divisor editor/resultados", () => {
+  test("arrastrar la barra reparte el alto entre editor y resultados", async ({ app: page }) => {
+    await connect(page);
+    await page.keyboard.press(`${mod}+t`);
+    const bar = page.getByRole("separator").and(page.locator('[aria-orientation="horizontal"]'));
+    const editor = page.locator(".monaco-editor").first();
+    await expect(editor).toBeVisible();
+    const before = (await editor.boundingBox())!.height;
+    const box = (await bar.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + 120, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(async () => (await editor.boundingBox())!.height).toBeGreaterThan(before + 80);
+  });
+});

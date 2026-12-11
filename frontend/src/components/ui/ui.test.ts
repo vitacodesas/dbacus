@@ -40,6 +40,36 @@ describe("BaseSplitter", () => {
     await h.trigger("keydown", { key: "ArrowLeft" });
     expect(h.emitted("drag")).toBeUndefined();
   });
+
+  // jsdom no trae PointerEvent: un MouseEvent con `pointerId` basta para los listeners del componente.
+  const pointer = (el: Element, type: string, clientY: number) => {
+    const e = new MouseEvent(type, { clientY, bubbles: true });
+    Object.defineProperty(e, "pointerId", { value: 1 });
+    el.dispatchEvent(e);
+  };
+
+  it("emite deltas y posición absoluta al arrastrar, y `end` al soltar", async () => {
+    const w = mount(BaseSplitter, { props: { orientation: "horizontal" } });
+    const el = w.element as HTMLElement;
+    let captured = false;
+    el.setPointerCapture = () => { captured = true; };
+    el.releasePointerCapture = () => { captured = false; };
+    el.hasPointerCapture = () => captured;
+    pointer(el, "pointerdown", 100);
+    pointer(el, "pointermove", 130);
+    pointer(el, "pointermove", 120);
+    pointer(el, "pointerup", 120);
+    expect(w.emitted("drag")).toEqual([[30, 130], [-10, 120]]);
+    expect(w.emitted("end")).toHaveLength(1);
+    expect(document.body.style.userSelect).toBe("");
+  });
+
+  it("no emite nada si el puntero no está capturado", async () => {
+    const w = mount(BaseSplitter, { props: { orientation: "horizontal" } });
+    (w.element as HTMLElement).hasPointerCapture = () => false;
+    pointer(w.element, "pointermove", 50);
+    expect(w.emitted("drag")).toBeUndefined();
+  });
 });
 
 describe("ColorSwatches", () => {

@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { defineComponent, h } from "vue";
 import { i18n } from "../../i18n";
 
+const editorSel = vi.hoisted(() => ({ value: { text: "", start: 0, cursor: 0 } }));
 const api = vi.hoisted(() => ({
   page: vi.fn(),
   execute: vi.fn(), cancel: vi.fn(), getRows: vi.fn(), getCell: vi.fn(), rowsAsInsert: vi.fn(), releaseResult: vi.fn(), closeTab: vi.fn(),
@@ -20,7 +21,7 @@ vi.mock("./SqlEditor.vue", () => ({
     props: { tabId: String, modelValue: String, sessionId: String, database: String, marker: Object },
     emits: ["update:modelValue", "run", "runSelection", "format"],
     setup(props, { expose }) {
-      expose({ selection: () => ({ text: "", start: 0, cursor: 0 }), dispose: vi.fn(), focus: vi.fn() });
+      expose({ selection: () => editorSel.value, dispose: vi.fn(), focus: vi.fn() });
       return () => h("div", { "data-testid": "editor-stub", "data-marker": props.marker ? JSON.stringify(props.marker) : "" }, props.modelValue);
     },
   }),
@@ -30,6 +31,8 @@ import { useConnectionsStore } from "../../stores/connections";
 import { useQueryTabsStore } from "../../stores/queryTabs";
 import { useResultsStore } from "../../stores/results";
 import { useSessionsStore } from "../../stores/sessions";
+import { useUiStore } from "../../stores/ui";
+import BaseSplitter from "../ui/BaseSplitter.vue";
 import QueryTabsBar from "./QueryTabsBar.vue";
 import QueryToolbar from "./QueryToolbar.vue";
 import QueryWorkspace from "./QueryWorkspace.vue";
@@ -373,6 +376,26 @@ describe("componentes de consultas", () => {
       expect(w.find('[data-testid="result-pane"]').exists()).toBe(true);
     });
 
+    it("el divisor mueve la proporción editor/resultados siguiendo al puntero y guarda al soltar", async () => {
+      const { tabs } = await boot();
+      tabs.openTab({ profileId: "p1", sql: "SELECT 1" });
+      const ui = useUiStore();
+      const flush = vi.spyOn(ui, "flushPersist").mockResolvedValue();
+      const w = mount(QueryWorkspace, { global: { plugins }, attachTo: document.body });
+      await flushPromises();
+      const box = w.get(".flex.min-h-0.flex-1.flex-col").element as HTMLElement;
+      box.getBoundingClientRect = () => ({ top: 100, height: 400, bottom: 500, left: 0, right: 0, width: 0, x: 0, y: 100, toJSON: () => ({}) });
+      const bar = w.getComponent(BaseSplitter);
+      bar.vm.$emit("drag", 5, 200);
+      expect(ui.splitRatio).toBeCloseTo(0.25);
+      bar.vm.$emit("drag", 999, 9999); // más allá del límite: se queda en 0,9
+      expect(ui.splitRatio).toBe(0.9);
+      bar.vm.$emit("drag", -5, 300); // el puntero vuelve y la barra lo sigue
+      expect(ui.splitRatio).toBeCloseTo(0.5);
+      bar.vm.$emit("end");
+      expect(flush).toHaveBeenCalledTimes(1);
+    });
+
     it("el botón Ejecutar envía el texto de la pestaña a Go con la sesión conectada", async () => {
       const { tabs } = await boot();
       tabs.openTab({ profileId: "p1", sql: "SELECT 42", database: "shop" });
@@ -398,6 +421,49 @@ describe("componentes de consultas", () => {
       tabs.setSql(id, "SELECT 1");
       await flushPromises();
       expect(w.get('[data-testid="editor-stub"]').attributes("data-marker")).toBe("");
+    });
+
+    describe("ejecutar selección o sentencia actual (run-selection)", () => {
+      const sql = "SELECT 1;\nSELECT 2;";
+      beforeEach(() => { editorSel.value = { text: "", start: 0, cursor: 0 }; });
+
+      it("con selección ejecuta solo ese texto con su offset, sin consultar a Go", async () => {
+        const { tabs } = await boot();
+        tabs.openTab({ profileId: "p1", sql, database: "shop" });
+        api.execute.mockResolvedValue("q1");
+        editorSel.value = { text: "SELECT 1", start: 0, cursor: 8 };
+        const w = mount(QueryWorkspace, { global: { plugins }, attachTo: document.body });
+        await flushPromises(); // el editor se carga con defineAsyncComponent
+        await w.get('[data-testid="run-selection"]').trigger("click");
+        await flushPromises();
+        expect(api.statementAt).not.toHaveBeenCalled();
+        expect(api.execute).toHaveBeenCalledWith(expect.objectContaining({ sql: "SELECT 1", database: "shop" }));
+      });
+
+      it("sin selección ejecuta la sentencia bajo el cursor que devuelve Go", async () => {
+        const { tabs } = await boot();
+        tabs.openTab({ profileId: "p1", sql });
+        api.execute.mockResolvedValue("q1");
+        api.statementAt.mockResolvedValue({ text: "SELECT 2", start: 10, end: 18 });
+        editorSel.value = { text: "", start: 12, cursor: 12 };
+        const w = mount(QueryWorkspace, { global: { plugins }, attachTo: document.body });
+        await flushPromises(); // el editor se carga con defineAsyncComponent
+        await w.get('[data-testid="run-selection"]').trigger("click");
+        await flushPromises();
+        expect(api.statementAt).toHaveBeenCalledWith(sql, 12);
+        expect(api.execute).toHaveBeenCalledWith(expect.objectContaining({ sql: "SELECT 2" }));
+      });
+
+      it("si Go no encuentra sentencia no ejecuta nada", async () => {
+        const { tabs } = await boot();
+        tabs.openTab({ profileId: "p1", sql: "   " });
+        api.statementAt.mockRejectedValue({ cause: { code: "VALIDATION", message: "No hay ninguna sentencia" } });
+        const w = mount(QueryWorkspace, { global: { plugins }, attachTo: document.body });
+        await flushPromises(); // el editor se carga con defineAsyncComponent
+        await w.get('[data-testid="run-selection"]').trigger("click");
+        await flushPromises();
+        expect(api.execute).not.toHaveBeenCalled();
+      });
     });
 
     it("sin sesión, ejecutar intenta conectar el perfil de la pestaña", async () => {

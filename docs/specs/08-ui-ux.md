@@ -5,7 +5,7 @@
 ┌ Titlebar (nativa) ───────────────────────────────────────────┐
 │ ActivityBar │ Sidebar (Conexiones | Esquema | Consultas | Historial) │ Main │
 │  (iconos)   │  árbol / lista                              │ Tabs │
-│             │                                             │ Editor (Monaco)   ← splitter vertical
+│             │                                             │ Editor (Monaco)   ← divisor (barra horizontal)
 │             │                                             │ Resultados (grid)  │
 ├─────────────┴─────────────────────────────────────────────┴──────┤
 │ StatusBar: sesión · BD · filas · tiempo · estado                  │
@@ -14,7 +14,8 @@
 - **Migrar schema** (spec 23): acción del menú contextual de una base; abre un asistente modal de 4 pasos (destino, contenido, plan, progreso/resultado). No usa `TabState`.
 - **Monitor** (spec 22): ítem de la `ActivityBar` que cambia el **área principal** a `MonitorView` (`ui.mainView = 'monitor'`) sin desmontar las pestañas de consulta; sus sub-pestañas son En vivo, Top queries, Métricas y Ejecuciones. No usa el sidebar ni `TabState`. Abrir o activar una pestaña de consulta con el Monitor activo vuelve a `queries`, y el Monitor lleva una franja «← Consultas (N)» con las pestañas abiertas (T16.9). En Top queries, columna «Quién» con usuario e IP vistos por muestreo (⚑D17).
 - Sin sesión activa: pantalla de bienvenida con lista de conexiones y CTA "Nueva conexión".
-- Sidebar redimensionable (240–480 px) y colapsable (`⌘/Ctrl+B`); splitter editor/resultados persistido.
+- Sidebar redimensionable (240–480 px) y colapsable (`⌘/Ctrl+B`); divisor editor/resultados persistido.
+- **Divisores** (`BaseSplitter`): la barra entre editor y resultados es horizontal y reparte el **alto**; la del sidebar es vertical y reparte el ancho. Zona de agarre de 8 px (la línea visible mide 1 px y se engrosa a 2 px al pasar el cursor, al enfocarla y al arrastrar), con cursor de redimensionado, y también se mueve con las flechas (16 px). El editor/resultados se limita a 10–90 % del alto, es **global** (una sola proporción para todas las pestañas) y se guarda en cuanto se suelta, de modo que se conserva al cerrar y reabrir Dbacus.
 
 ## Design tokens (Tailwind)
 - Tailwind con `darkMode: 'class'`; paleta neutra (slate/zinc) + acento configurable; tokens como CSS variables (`--bg`, `--panel`, `--border`, `--accent`, `--danger`) mapeadas en `tailwind.config`.
@@ -33,8 +34,7 @@
 |---|---|---|
 | Nueva pestaña | ⌘T | Ctrl+T |
 | Cerrar pestaña | ⌘W | Ctrl+W |
-| Ejecutar todo | ⌘↵ | Ctrl+Enter |
-| Ejecutar selección/actual | ⌘⇧↵ | Ctrl+Shift+Enter |
+| Ejecutar selección/actual | ⌘↵ | Ctrl+Enter |
 | Cancelar | ⎋ / Stop | Esc / Stop |
 | Paleta de comandos | ⌘K | Ctrl+K |
 | Alternar sidebar | ⌘B | Ctrl+B |

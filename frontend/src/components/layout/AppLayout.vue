@@ -31,7 +31,7 @@ const ui = useUiStore();
         <aside class="min-w-0 shrink-0 overflow-auto bg-panel" :style="{ width: `${ui.sidebarWidth}px` }">
           <slot name="sidebar"><SidebarPanel /></slot>
         </aside>
-        <BaseSplitter orientation="vertical" @drag="ui.resizeSidebar" />
+        <BaseSplitter orientation="vertical" @drag="(dx) => ui.resizeSidebar(dx)" />
       </template>
       <main class="min-w-0 flex-1 overflow-auto"><slot /></main>
     </div>
