@@ -34,8 +34,7 @@
 |---|---|---|
 | Nueva pestaña | ⌘T | Ctrl+T |
 | Cerrar pestaña | ⌘W | Ctrl+W |
-| Ejecutar todo | ⌘↵ | Ctrl+Enter |
-| Ejecutar selección/actual | ⌘⇧↵ | Ctrl+Shift+Enter |
+| Ejecutar selección/actual | ⌘↵ | Ctrl+Enter |
 | Cancelar | ⎋ / Stop | Esc / Stop |
 | Paleta de comandos | ⌘K | Ctrl+K |
 | Alternar sidebar | ⌘B | Ctrl+B |

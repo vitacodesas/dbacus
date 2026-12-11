@@ -49,13 +49,13 @@ const key = (combo: string) => `${modKey}${combo}`;
 
 <template>
   <div class="flex h-10 shrink-0 items-center gap-2 border-b border-border bg-panel px-2" role="toolbar" :aria-label="t('query.run')">
-    <BaseButton v-if="!running" variant="primary" size="sm" :title="`${t('query.run')} (${key('↵')})`" :aria-label="t('query.run')" data-testid="run-all" @click="emit('run')">
+    <BaseButton v-if="!running" variant="primary" size="sm" :title="t('query.run')" :aria-label="t('query.run')" data-testid="run-all" @click="emit('run')">
       <Play class="size-3.5" /> {{ t("query.run") }}
     </BaseButton>
     <BaseButton v-else variant="danger" size="sm" :title="t('query.stop')" :aria-label="t('query.stop')" data-testid="stop" @click="emit('stop')">
       <Square class="size-3.5" /> {{ t("query.stop") }}
     </BaseButton>
-    <BaseButton size="sm" :disabled="running" :title="`${t('query.runSelection')} (${key('⇧↵')})`" :aria-label="t('query.runSelection')" data-testid="run-selection" @click="emit('runSelection')">
+    <BaseButton size="sm" :disabled="running" :title="`${t('query.runSelection')} (${key('↵')})`" :aria-label="t('query.runSelection')" data-testid="run-selection" @click="emit('runSelection')">
       <TextCursorInput class="size-3.5" />
     </BaseButton>
     <BaseButton size="sm" variant="ghost" :title="`${t('query.format')} (${key('⌥L')})`" :aria-label="t('query.format')" data-testid="format" @click="emit('format')">

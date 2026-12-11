@@ -614,7 +614,10 @@ export const QueryService = {
   CloseTab: () => cp(() => undefined),
   StatementAt: (sql: string, offset: number) =>
     cp(() => {
-      const hit = splitStatements(sql).find((s) => offset >= s.start && offset <= s.start + s.text.length) ?? { text: sql, start: 0 };
+      // Igual que sqlsplit.At en Go: la última sentencia con start <= offset, o la primera.
+      const all = splitStatements(sql);
+      if (!all.length) throw fail("VALIDATION", "No hay ninguna sentencia", "sql");
+      const hit = [...all].reverse().find((s) => s.start <= offset) ?? all[0];
       return { text: hit.text.trim(), start: hit.start, end: hit.start + hit.text.length };
     }),
   FormatSQL: (sql: string) => cp(() => sql.replace(/\bselect\b/gi, "SELECT").replace(/\bfrom\b/gi, "FROM")),

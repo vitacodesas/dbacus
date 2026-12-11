@@ -10,7 +10,7 @@ Escribir SQL, ejecutarlo sin bloquear la UI, ver resultados grandes con fluidez 
 - Selector de BD por pestaña (ejecuta `USE` en su conexión).
 
 ## Editor (Monaco)
-- Lenguaje `mysql`/`sql`, tema sincronizado con la app, minimapa off, atajos: **Ejecutar todo** `⌘/Ctrl+Enter`, **Ejecutar selección/sentencia actual** `⌘/Ctrl+Shift+Enter`, **Cancelar** `Esc` (con foco en resultados) o botón Stop, formatear `⌘/Ctrl+Alt+L` (formateo en Go vía librería; el front solo llama).
+- Lenguaje `mysql`/`sql`, tema sincronizado con la app, minimapa off, atajos: **Ejecutar selección/sentencia actual** `⌘/Ctrl+Enter` (ejecutar todo es solo el botón de la barra, sin atajo), **Cancelar** `Esc` (con foco en resultados) o botón Stop, formatear `⌘/Ctrl+Alt+L` (formateo en Go vía librería; el front solo llama).
 - Sentencia actual = la que contiene el cursor, calculada por `sqlsplit` en Go (`QueryService.StatementAt(sql, offset)`, ver spec 02); si hay selección, el front envía el texto seleccionado.
 - Autocompletado: keywords, tablas, columnas, funciones MySQL (spec 05). Marcadores de error: tras `QUERY_SYNTAX`, subrayar posición cuando MySQL la informa ("near … at line N").
 
@@ -53,5 +53,5 @@ Vacío ("Ejecuta una consulta"), ejecutando (spinner + cronómetro + filas recib
 - **Errores**: `query:error` lleva `stmtIndex` y la posición de la sentencia; el editor marca la sentencia, o solo la línea si el servidor dice "at line N". El marcador desaparece al editar.
 - **Cancelación**: `Cancel` → `KILL QUERY` primero; si la consulta termina "bien" tras el KILL (p. ej. `SLEEP()` devuelve 1) se informa igualmente como cancelada y no se ejecutan las sentencias restantes.
 - **Grid**: ventanas de 200 filas, 5 en caché por pestaña (`results.ts`); las incompletas mientras la consulta lee se vuelven a pedir con cada `query:progress`. Selección de celda/fila/columna/rango con Shift, copia TSV (con o sin encabezados, máx. 100 000 filas), copia como INSERT (lo arma Go), valor completo en modal (`GetCell`), anchos redimensionables. `Esc` cancela si hay consulta en curso.
-- **Editor**: Monaco "a medida" (`src/monaco.ts`: solo las contribuciones usadas + lenguaje MySQL, sin CDN). Un modelo por pestaña (conserva deshacer y scroll). Atajos: ⌘/Ctrl+↵ ejecutar todo, ⌘/Ctrl+⇧+↵ selección o sentencia actual, ⌘/Ctrl+⌥+L formatear, ⌘/Ctrl+T nueva pestaña, ⌘/Ctrl+W cerrar. Formateo básico en Go (`internal/sqlfmt`): cambia espacios y mayúsculas de palabras reservadas, conserva comentarios y deja intactos los scripts con `DELIMITER`.
+- **Editor**: Monaco "a medida" (`src/monaco.ts`: solo las contribuciones usadas + lenguaje MySQL, sin CDN). Un modelo por pestaña (conserva deshacer y scroll). Atajos: ⌘/Ctrl+↵ selección o sentencia actual (ejecutar todo: botón de la barra), ⌘/Ctrl+⌥+L formatear, ⌘/Ctrl+T nueva pestaña, ⌘/Ctrl+W cerrar. Formateo básico en Go (`internal/sqlfmt`): cambia espacios y mayúsculas de palabras reservadas, conserva comentarios y deja intactos los scripts con `DELIMITER`.
 - **Pestañas**: se persisten en `ui_state` con debounce de 500 ms; al reabrir la app se restauran sin ejecutar y sin sesión (se conecta al ejecutar).

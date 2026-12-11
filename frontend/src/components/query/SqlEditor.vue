@@ -85,8 +85,8 @@ onMounted(() => {
   });
 
   const mod = monaco.KeyMod.CtrlCmd;
-  editor.addAction({ id: "dbacus.run", label: "Ejecutar todo", keybindings: [mod | monaco.KeyCode.Enter], run: () => emit("run") });
-  editor.addAction({ id: "dbacus.runSelection", label: "Ejecutar selección o sentencia actual", keybindings: [mod | monaco.KeyMod.Shift | monaco.KeyCode.Enter], run: () => emit("runSelection") });
+  editor.addAction({ id: "dbacus.run", label: "Ejecutar todo", run: () => emit("run") });
+  editor.addAction({ id: "dbacus.runSelection", label: "Ejecutar selección o sentencia actual", keybindings: [mod | monaco.KeyCode.Enter], run: () => emit("runSelection") });
   editor.addAction({ id: "dbacus.format", label: "Formatear SQL", keybindings: [mod | monaco.KeyMod.Alt | monaco.KeyCode.KeyL], contextMenuGroupId: "1_modification", run: () => emit("format") });
 
   show(props.tabId);
