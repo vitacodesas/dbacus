@@ -15,7 +15,7 @@ Go es la fuente de verdad de datos; Pinia guarda **proyecciones** para pintar y 
 | `history` | `entries[]`, `cursor`, `search` | `load`, `delete`, `clear` | `HistoryService` |
 | `monitor` | por sesión: `caps`, `run`, `processes` (último `ProcessSnapshot`), `live` (arrendamiento activo), `tab`; por vista: `topRequest`, `top[]`, `series[]`, `runs[]` (todo lo calcula Go: el store **no agrega, ordena ni filtra**) | `start`, `stop`, `watch`/`unwatch` (renueva el arrendamiento cada 15 s y lo suelta al ocultar la vista), `loadTop`, `loadSeries`, `compare`, `annotate`, `purge`, `copyKill` | `MonitorService` (spec 22) + eventos `monitor:*` |
 | `migration` | por job: `plan`, `job` (estado, fase, tablas, filas, bytes), `result`; paso del asistente y opciones elegidas (Go calcula plan, trozos y progreso: el store **no agrega ni ordena**) | `plan`, `start`, `cancel`, `retry`, `verify`, `cleanup` | `MigrationService` (spec 23) + eventos `migrate:*` |
-| `ui` | `theme`, `sidebarWidth`, `splitRatio`, `sidebarView`, `mainView` (`queries`\|`monitor`), `locale`, `collapsedGroups[]`, `toasts[]` | setters; persistencia en Go (`ui_state`) | local + `SettingsService` |
+| `ui` | `theme`, `sidebarWidth`, `splitRatio`, `sidebarView`, `mainView` (`queries`\|`monitor`), `locale`, `collapsedGroups[]`, `toasts[]` | setters; persistencia en Go (tabla `settings`, clave `app`; `ui_state` solo guarda las pestañas) | local + `SettingsService` |
 
 ## Reglas
 - Un solo punto de suscripción a eventos: `api/events.ts` registra listeners al arrancar y despacha a stores; los componentes **no** se suscriben directamente.
@@ -27,7 +27,7 @@ Go es la fuente de verdad de datos; Pinia guarda **proyecciones** para pintar y 
 - Tests: Vitest + `@pinia/testing`, mockeando `api/`.
 
 ## Ajustes (T6.1)
-`ui` carga `SettingsService.Get()` al arrancar y proyecta tema, idioma, anchos y límites. Tema, idioma, anchos de panel y «mostrar bases del sistema» se guardan solos con debounce de 500 ms **solo después de una carga correcta** (si no, el primer redimensionado pisaría lo guardado con los valores por defecto). El diálogo (`⌘/Ctrl+,` o el engranaje) edita una copia y guarda con `ui.saveSettings`: si Go devuelve `VALIDATION`, el error se pinta en el campo `Detail` y no cambia nada. `schema.showSystem` es una vista de `ui.showSystemDatabases`.
+`ui` carga `SettingsService.Get()` al arrancar y proyecta tema, idioma, anchos y límites. Tema, idioma, anchos de panel y «mostrar bases del sistema» se guardan solos con debounce de 500 ms (`ui.flushPersist()` guarda de inmediato, p. ej. al soltar un divisor) **solo después de una carga correcta** (si no, el primer redimensionado pisaría lo guardado con los valores por defecto). El diálogo (`⌘/Ctrl+,` o el engranaje) edita una copia y guarda con `ui.saveSettings`: si Go devuelve `VALIDATION`, el error se pinta en el campo `Detail` y no cambia nada. `schema.showSystem` es una vista de `ui.showSystemDatabases`.
 
 ## Edición de celdas (T7.5)
 Store `alter` (spec 19): borradores de columnas, índices y claves foráneas (estado de UI efímero), el `ChangeSet` derivado (`composables/alterOps.ts`, solo operaciones tipadas, **sin SQL**), la vista previa de Go con debounce de 250 ms y el diálogo de revisión. `Apply` envía el `sqlHash` de la última vista previa; tras un fallo parcial recarga los borradores con el modelo real.

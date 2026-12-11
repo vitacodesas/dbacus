@@ -30,6 +30,8 @@ import { useConnectionsStore } from "../../stores/connections";
 import { useQueryTabsStore } from "../../stores/queryTabs";
 import { useResultsStore } from "../../stores/results";
 import { useSessionsStore } from "../../stores/sessions";
+import { useUiStore } from "../../stores/ui";
+import BaseSplitter from "../ui/BaseSplitter.vue";
 import QueryTabsBar from "./QueryTabsBar.vue";
 import QueryToolbar from "./QueryToolbar.vue";
 import QueryWorkspace from "./QueryWorkspace.vue";
@@ -371,6 +373,26 @@ describe("componentes de consultas", () => {
       expect(w.find('[data-testid="editor-stub"]').text()).toBe("SELECT 1");
       expect(w.find('[role="toolbar"]').exists()).toBe(true);
       expect(w.find('[data-testid="result-pane"]').exists()).toBe(true);
+    });
+
+    it("el divisor mueve la proporción editor/resultados siguiendo al puntero y guarda al soltar", async () => {
+      const { tabs } = await boot();
+      tabs.openTab({ profileId: "p1", sql: "SELECT 1" });
+      const ui = useUiStore();
+      const flush = vi.spyOn(ui, "flushPersist").mockResolvedValue();
+      const w = mount(QueryWorkspace, { global: { plugins }, attachTo: document.body });
+      await flushPromises();
+      const box = w.get(".flex.min-h-0.flex-1.flex-col").element as HTMLElement;
+      box.getBoundingClientRect = () => ({ top: 100, height: 400, bottom: 500, left: 0, right: 0, width: 0, x: 0, y: 100, toJSON: () => ({}) });
+      const bar = w.getComponent(BaseSplitter);
+      bar.vm.$emit("drag", 5, 200);
+      expect(ui.splitRatio).toBeCloseTo(0.25);
+      bar.vm.$emit("drag", 999, 9999); // más allá del límite: se queda en 0,9
+      expect(ui.splitRatio).toBe(0.9);
+      bar.vm.$emit("drag", -5, 300); // el puntero vuelve y la barra lo sigue
+      expect(ui.splitRatio).toBeCloseTo(0.5);
+      bar.vm.$emit("end");
+      expect(flush).toHaveBeenCalledTimes(1);
     });
 
     it("el botón Ejecutar envía el texto de la pestaña a Go con la sesión conectada", async () => {

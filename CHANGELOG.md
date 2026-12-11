@@ -4,6 +4,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 
 ## [Sin publicar]
 
+### Corregido
+- Los divisores del sidebar y de editor/resultados tienen una zona de agarre de 8 px y un resaltado visible; la posición del divisor editor/resultados se guarda al soltarlo.
+
 ## [0.1.0]
 
 Primera versión pública.

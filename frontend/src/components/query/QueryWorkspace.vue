@@ -54,9 +54,11 @@ const marker = computed(() => {
 
 // Divisor editor/resultados
 const split = useTemplateRef<HTMLElement>("split");
-function onDrag(dy: number) {
-  const h = split.value?.clientHeight;
-  if (h) ui.setSplitRatio(ui.splitRatio + dy / h);
+// Con la posición absoluta del puntero el ratio sigue al cursor aunque antes se haya topado con el límite.
+function onDrag(dy: number, pointerY?: number) {
+  const box = split.value?.getBoundingClientRect();
+  if (!box?.height) return;
+  ui.setSplitRatio(pointerY === undefined ? ui.splitRatio + dy / box.height : (pointerY - box.top) / box.height);
 }
 
 const runAll = () => active.value && runner.runAll(active.value.id);
@@ -87,7 +89,7 @@ const stop = () => active.value && runner.cancel(active.value.id);
             @format="format"
           />
         </div>
-        <BaseSplitter orientation="horizontal" @drag="onDrag" />
+        <BaseSplitter orientation="horizontal" @drag="onDrag" @end="ui.flushPersist" />
         <div class="min-h-0 flex-1"><ResultPane :tab-id="active.id" @cancel="stop" @rerun="runAll" /></div>
       </div>
     </template>

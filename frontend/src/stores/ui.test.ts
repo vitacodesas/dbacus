@@ -87,6 +87,30 @@ describe("ui store", () => {
       expect(api.setSettings).toHaveBeenCalledWith({ ...saved, sidebarWidth: 320 });
     });
 
+    it("limita splitRatio a 10–90 % y lo guarda de inmediato con flushPersist", async () => {
+      api.getSettings.mockResolvedValue(saved);
+      api.setSettings.mockResolvedValue(saved);
+      const ui = useUiStore();
+      await ui.load();
+      ui.setSplitRatio(2);
+      expect(ui.splitRatio).toBe(0.9);
+      ui.setSplitRatio(-1);
+      expect(ui.splitRatio).toBe(0.1);
+      ui.setSplitRatio(0.3);
+      await ui.flushPersist();
+      expect(api.setSettings).toHaveBeenCalledTimes(1);
+      expect(api.setSettings).toHaveBeenCalledWith({ ...saved, splitRatio: 0.3 });
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(api.setSettings).toHaveBeenCalledTimes(1);
+    });
+
+    it("flushPersist no guarda si no se cargó", async () => {
+      const ui = useUiStore();
+      ui.setSplitRatio(0.3);
+      await ui.flushPersist();
+      expect(api.setSettings).not.toHaveBeenCalled();
+    });
+
     it("recuerda los grupos plegados: carga lo guardado y guarda al plegar o desplegar", async () => {
       api.getSettings.mockResolvedValue(saved);
       api.setSettings.mockResolvedValue(saved);

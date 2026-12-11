@@ -159,16 +159,23 @@ export const useUiStore = defineStore("ui", () => {
   function schedulePersist() {
     if (!loaded || snapshotKey() === lastSaved) return;
     if (persistTimer) clearTimeout(persistTimer);
-    persistTimer = setTimeout(async () => {
-      persistTimer = null;
-      try {
-        const sent = snapshot();
-        await api.setSettings(sent);
-        lastSaved = JSON.stringify(sent);
-      } catch (e) {
-        toast("error", asAppError(e).message);
-      }
-    }, PERSIST_MS);
+    persistTimer = setTimeout(persistNow, PERSIST_MS);
+  }
+  async function persistNow() {
+    persistTimer = null;
+    if (!loaded || snapshotKey() === lastSaved) return;
+    try {
+      const sent = snapshot();
+      await api.setSettings(sent);
+      lastSaved = JSON.stringify(sent);
+    } catch (e) {
+      toast("error", asAppError(e).message);
+    }
+  }
+  /** Guarda ya lo pendiente (p. ej. al soltar un divisor) sin esperar al debounce. */
+  async function flushPersist() {
+    if (persistTimer) clearTimeout(persistTimer);
+    await persistNow();
   }
   watch(snapshotKey, schedulePersist);
 
@@ -186,7 +193,7 @@ export const useUiStore = defineStore("ui", () => {
   return {
     theme, systemDark, resolvedTheme, sidebarWidth, sidebarCollapsed, splitRatio, sidebarView, locale, autoLimit, toasts,
     showSystemDatabases, confirmEdits, maxRows, maxResultMemoryMiB, historyRetention, settingsOpen, collapsedGroups, monitor, mainView, toggleMonitor, isGroupCollapsed,
-    toggleGroup, forgetGroup, pruneGroups, load, saveSettings,
+    toggleGroup, forgetGroup, pruneGroups, load, saveSettings, flushPersist,
     setSidebarWidth, resizeSidebar, setSplitRatio, toggleSidebar, selectSidebarView, toast, dismissToast,
   };
 });
