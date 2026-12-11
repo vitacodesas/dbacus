@@ -89,7 +89,7 @@ describe("MigrationDialog", () => {
     await m.loadCatalog();
     await flushPromises();
     expect(q("migration-step-content-body")).not.toBeNull();
-    expect(q("migration-pick-table-a")!.textContent).toContain("1000"); // el español agrupa miles solo desde 5 cifras
+    expect(q("migration-rows-a")!.textContent).toContain("1000"); // el español agrupa miles solo desde 5 cifras
     m.pickedTables = [];
     await flushPromises();
     expect(q("migration-empty")).not.toBeNull();
@@ -103,6 +103,22 @@ describe("MigrationDialog", () => {
     expect(q("migration-start")).not.toBeNull();
   });
 
+  it("las tablas salen por filas de mayor a menor y las cabeceras reordenan", async () => {
+    api.planMigration.mockResolvedValue({ ...plan(), tables: [{ ...table("b"), estRows: 5 }, { ...table("a"), estRows: 50 }, { ...table("c"), estRows: 500 }] });
+    const m = setup();
+    m.openFor("s1", "sakila");
+    await m.loadCatalog();
+    await flushPromises();
+    const order = () => Array.from(document.body.querySelectorAll("[data-testid^='migration-rows-']")).map((e) => e.getAttribute("data-testid")!.slice(15));
+    expect(order()).toEqual(["c", "a", "b"]);
+    q<HTMLButtonElement>("migration-sort-rows")!.click();
+    await flushPromises();
+    expect(order()).toEqual(["b", "a", "c"]);
+    q<HTMLButtonElement>("migration-sort-name")!.click();
+    await flushPromises();
+    expect(order()).toEqual(["a", "b", "c"]);
+  });
+
   it("solo estructura: casilla por tabla (apagada si la tabla no se migra), «todas/ninguna», tachado de las filas y resumen en el plan", async () => {
     api.planMigration.mockResolvedValue(plan());
     const m = setup();
@@ -114,8 +130,8 @@ describe("MigrationDialog", () => {
     box("a").click();
     await flushPromises();
     expect(m.structureOnly).toEqual(["a"]);
-    expect(q("migration-pick-table-a")!.querySelector(".line-through")).not.toBeNull();
-    expect(q("migration-pick-table-b")!.querySelector(".line-through")).toBeNull();
+    expect(q("migration-rows-a")!.classList.contains("line-through")).toBe(true);
+    expect(q("migration-rows-b")!.classList.contains("line-through")).toBe(false);
 
     m.pickedTables = ["a"];
     await flushPromises();

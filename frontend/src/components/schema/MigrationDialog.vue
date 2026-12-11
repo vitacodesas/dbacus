@@ -48,6 +48,25 @@ const errorText = computed(() => {
 // ---- selección de contenido ----
 const emptyTables = computed(() => (m.plan?.tables ?? []).filter((x) => x.structureOnly).length);
 const tableNames = computed(() => (m.catalog?.tables ?? []).filter((x) => !x.skipped).map((x) => x.name));
+type SortKey = "rows" | "name";
+const sortKey = ref<SortKey>("rows");
+const sortDir = ref<"asc" | "desc">("desc");
+const sortBy = (k: SortKey) => {
+  if (sortKey.value === k) sortDir.value = sortDir.value === "asc" ? "desc" : "asc";
+  else {
+    sortKey.value = k;
+    sortDir.value = k === "rows" ? "desc" : "asc";
+  }
+};
+const ariaSort = (k: SortKey) => (sortKey.value !== k ? "none" : sortDir.value === "asc" ? "ascending" : "descending");
+const sortArrow = (k: SortKey) => (sortKey.value !== k ? "" : sortDir.value === "asc" ? "▲" : "▼");
+const sortedTables = computed(() => {
+  const dir = sortDir.value === "asc" ? 1 : -1;
+  return (m.catalog?.tables ?? [])
+    .filter((x) => !x.skipped)
+    .slice()
+    .sort((a, b) => (sortKey.value === "rows" ? dir * (a.estRows - b.estRows) || a.name.localeCompare(b.name) : dir * a.name.localeCompare(b.name)));
+});
 const skippedNames = computed(() => (m.catalog?.tables ?? []).filter((x) => x.skipped).map((x) => x.name));
 const viewItems = computed(() => (m.catalog?.views ?? []).filter((x) => !x.skipped));
 const routineItems = computed(() => (m.catalog?.routines ?? []).filter((x) => !x.skipped));
@@ -120,7 +139,6 @@ function next() {
 const workersModel = computed({ get: () => m.workers, set: (v: string | number) => (m.workers = Number(v) || 0) });
 const chunkModel = computed({ get: () => m.chunkRows, set: (v: string | number) => (m.chunkRows = Number(v) || 0) });
 const structureOnlyPicked = (n: string) => m.pickedTables.includes(n) && m.structureOnly.includes(n);
-const tableLine = (n: string) => (m.catalog?.tables ?? []).find((x) => x.name === n);
 </script>
 
 <template>
@@ -147,7 +165,7 @@ const tableLine = (n: string) => (m.catalog?.tables ?? []).find((x) => x.name ==
       <!-- 2. Contenido -->
       <section v-else-if="m.step === 'content'" class="flex flex-col gap-4" data-testid="migration-step-content-body">
         <fieldset class="flex flex-col gap-1">
-          <legend class="flex items-center gap-2 text-xs font-semibold text-muted">
+          <legend class="flex items-center gap-4 mb-2 text-xs font-semibold text-muted">
             {{ t("migration.content.tables") }} ({{ m.pickedTables.length }}/{{ tableNames.length }})
             <button type="button" class="text-accent underline" @click="m.pickedTables = [...tableNames]">{{ t("migration.all") }}</button>
             <button type="button" class="text-accent underline" @click="m.pickedTables = []">{{ t("migration.none") }}</button>
@@ -155,16 +173,33 @@ const tableLine = (n: string) => (m.catalog?.tables ?? []).find((x) => x.name ==
             <button type="button" class="text-accent underline" data-testid="migration-structure-all" @click="m.structureOnly = [...m.pickedTables]">{{ t("migration.content.structureAll") }}</button>
             <button type="button" class="text-accent underline" data-testid="migration-structure-none" @click="m.structureOnly = []">{{ t("migration.content.structureNone") }}</button>
           </legend>
-          <div v-for="n in tableNames" :key="n" class="flex items-center gap-2 text-sm">
-            <label class="flex items-center gap-2" :data-testid="`migration-pick-table-${n}`">
-              <input v-model="m.pickedTables" type="checkbox" :value="n" class="size-4 accent-[var(--accent)]">
-              <span class="font-data">{{ n }}</span>
-              <span class="text-xs text-muted" :class="{ 'line-through': structureOnlyPicked(n) }">{{ t("migration.content.rows", { n: num(tableLine(n)?.estRows ?? 0) }) }}</span>
-            </label>
-            <label class="ml-auto flex items-center gap-1 text-xs text-muted" :class="{ 'opacity-50': !m.pickedTables.includes(n) }" :data-testid="`migration-structure-${n}`">
-              <input v-model="m.structureOnly" type="checkbox" :value="n" :disabled="!m.pickedTables.includes(n)" :aria-label="t('migration.content.structureOnlyOf', { name: n })" class="size-3.5 accent-[var(--accent)]">
-              {{ t("migration.content.structureOnly") }}
-            </label>
+          <div class="max-h-72 overflow-auto rounded border border-border">
+            <table class="w-full border-collapse text-sm" data-testid="migration-tables-grid">
+              <thead class="sticky top-0 bg-white text-xs text-muted">
+                <tr class="border-b border-border">
+                  <th class="px-2 py-1 text-left font-semibold" :aria-sort="ariaSort('name')"><button type="button" class="hover:text-fg" data-testid="migration-sort-name" @click="sortBy('name')">{{ t("migration.content.colTable") }} {{ sortArrow("name") }}</button></th>
+                  <th class="border-l border-border px-2 py-1 text-right font-semibold" :aria-sort="ariaSort('rows')"><button type="button" class="hover:text-fg" data-testid="migration-sort-rows" @click="sortBy('rows')">{{ t("migration.content.colRows") }} {{ sortArrow("rows") }}</button></th>
+                  <th class="border-l border-border px-2 py-1 text-left font-semibold">{{ t("migration.content.colStructure") }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="tb in sortedTables" :key="tb.name" class="border-b border-border last:border-b-0 hover:bg-accent/10">
+                  <td class="px-2 py-1" :data-testid="`migration-pick-table-${tb.name}`">
+                    <label class="flex items-center gap-2">
+                      <input v-model="m.pickedTables" type="checkbox" :value="tb.name" class="size-4 accent-[var(--accent)]">
+                      <span class="font-data">{{ tb.name }}</span>
+                    </label>
+                  </td>
+                  <td class="border-l border-border px-2 py-1 text-right font-data text-xs text-muted" :class="{ 'line-through': structureOnlyPicked(tb.name) }" :data-testid="`migration-rows-${tb.name}`">{{ num(tb.estRows ?? 0) }}</td>
+                  <td class="border-l border-border px-2 py-1" :data-testid="`migration-structure-${tb.name}`">
+                    <label class="flex items-center gap-1 text-xs text-muted" :class="{ 'opacity-50': !m.pickedTables.includes(tb.name) }">
+                      <input v-model="m.structureOnly" type="checkbox" :value="tb.name" :disabled="!m.pickedTables.includes(tb.name)" :aria-label="t('migration.content.structureOnlyOf', { name: tb.name })" class="size-3.5 accent-[var(--accent)]">
+                      {{ t("migration.content.structureOnly") }}
+                    </label>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
           <p v-for="n in skippedNames" :key="n" class="text-xs text-muted"><span class="font-data">{{ n }}</span> · {{ t("migration.content.skipped") }}</p>
         </fieldset>
@@ -178,7 +213,7 @@ const tableLine = (n: string) => (m.catalog?.tables ?? []).find((x) => x.name ==
           <p v-for="o in existingObjects(m.catalog?.views)" :key="o.kind + o.name" class="text-xs" :class="o.compare === 'unreadable' ? 'text-warning' : 'text-muted'" :data-testid="`migration-existing-${o.name}`"><span class="font-data">{{ o.name }}</span> · {{ t(`migration.content.existing.${o.compare || 'unknown'}`) }}</p>
         </fieldset>
         <fieldset v-if="(m.catalog?.routines ?? []).length" class="flex flex-col gap-1">
-          <legend class="flex items-center gap-2 text-xs font-semibold text-muted">
+          <legend class="flex items-center gap-2 mb-4 text-xs font-semibold text-muted">
             {{ t("migration.content.routines") }} ({{ m.pickedRoutines.length }}/{{ routineKeys.length }})
             <button type="button" class="text-accent underline" @click="m.pickedRoutines = [...routineKeys]">{{ t("migration.all") }}</button>
             <button type="button" class="text-accent underline" @click="m.pickedRoutines = []">{{ t("migration.none") }}</button>
