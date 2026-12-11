@@ -26,6 +26,20 @@ test.describe("consultas y resultados", () => {
     await expect(page.getByTestId("range")).toContainText("de 200");
   });
 
+  test("⌘/Ctrl+K ⌘/Ctrl+C comenta, +U descomenta y ⌘/Ctrl+/ alterna (atajos de VS Code)", async ({ app: page }) => {
+    await setSql(page, "SELECT 1");
+    const text = () => page.locator(".monaco-editor .view-lines").first().innerText();
+    const norm = async () => (await text()).replace(/\u00a0/g, " ").trim();
+    await page.keyboard.press(`${mod}+k`);
+    await page.keyboard.press(`${mod}+c`);
+    await expect.poll(norm).toBe("-- SELECT 1");
+    await page.keyboard.press(`${mod}+k`);
+    await page.keyboard.press(`${mod}+u`);
+    await expect.poll(norm).toBe("SELECT 1");
+    await page.keyboard.press(`${mod}+/`);
+    await expect.poll(norm).toBe("-- SELECT 1");
+  });
+
   test("Cmd+Enter ejecuta la sentencia bajo el cursor o la selección; «Ejecutar todo» corre el script", async ({ app: page }) => {
     await setSql(page, "SELECT * FROM actor;\nSELECT * FROM film;");
     // El cursor queda al final: Cmd+Enter solo ejecuta la segunda sentencia.

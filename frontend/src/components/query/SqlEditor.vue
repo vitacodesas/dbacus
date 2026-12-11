@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { monaco } from "../../monaco";
 import type { EditorMarker } from "../../composables/queryMarkers";
+import { modKey } from "../../composables/useShortcuts";
 import { useUiStore } from "../../stores/ui";
 import { editorContexts, setupMonaco, themeName } from "./editorSetup";
 
@@ -88,6 +89,16 @@ onMounted(() => {
   editor.addAction({ id: "dbacus.run", label: "Ejecutar todo", run: () => emit("run") });
   editor.addAction({ id: "dbacus.runSelection", label: "Ejecutar selección o sentencia actual", keybindings: [mod | monaco.KeyCode.Enter], run: () => emit("runSelection") });
   editor.addAction({ id: "dbacus.format", label: "Formatear SQL", keybindings: [mod | monaco.KeyMod.Alt | monaco.KeyCode.KeyL], contextMenuGroupId: "1_modification", run: () => emit("format") });
+
+  // Los atajos de VS Code (⌘/Ctrl+K ⌘/Ctrl+C, +U y ⌘/Ctrl+/) ya vienen de Monaco; estas entradas solo los hacen visibles en el menú
+  // contextual. Sin keybindings propios: un segundo registro de la misma combinación comentaría y descomentaría a la vez.
+  const k = modKey;
+  for (const [id, label, builtin] of [
+    ["dbacus.commentLine", `Comentar líneas (${k}+K ${k}+C)`, "editor.action.addCommentLine"],
+    ["dbacus.uncommentLine", `Descomentar líneas (${k}+K ${k}+U)`, "editor.action.removeCommentLine"],
+  ] as const) {
+    editor.addAction({ id, label, contextMenuGroupId: "1_modification", run: (ed) => ed.trigger("menu", builtin, null) });
+  }
 
   show(props.tabId);
 });
